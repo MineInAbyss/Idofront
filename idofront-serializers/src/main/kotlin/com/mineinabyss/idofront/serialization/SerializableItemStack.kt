@@ -154,12 +154,22 @@ data class BaseSerializableItemStack(
      * [existing item][applyTo].
      */
     fun toItemStack(applyTo: ItemStack = ItemStack.of(type ?: Material.AIR)): ItemStack {
-        if (prefab != null && itemProvider != null) {
-            val definition = prefab.substringAfter(' ')
-            val success = itemProvider.provide(applyTo, definition)
-            if (!success) Idofront.logger.w { "Item provider for '$prefab' could not find such item." }
-        }
+        applyPrefab(applyTo)
+        return applyData(applyTo)
+    }
 
+    private fun applyPrefab(applyTo: ItemStack): Boolean {
+        if (prefab == null) return true
+
+        if (itemProvider == null) return false
+        val definition = prefab.substringAfter(' ')
+        val success = itemProvider.provide(applyTo, definition)
+
+        if (!success) Idofront.logger.w { "Item provider for '$prefab' could not find such item." }
+        return success
+    }
+
+    private fun applyData(applyTo: ItemStack): ItemStack {
         // Modify item
         amount?.let { applyTo.amount = it }
         type?.let { applyTo.type = type }
@@ -257,9 +267,12 @@ data class BaseSerializableItemStack(
 
     fun toRecipeChoice(): RecipeChoice = toItemStackOrNull()?.let(RecipeChoice::exactChoice) ?: RecipeChoice.empty()
 
-    /** @return whether applying this [SerializableItemStack] to [item] would keep [item] identical. */
+    /** @return whether applying this [SerializableItemStack] to [item] would keep [item] identical, always false when [prefab] cannot be resolved */
     fun matches(item: ItemStack): Boolean {
-        return item == toItemStack(applyTo = item.clone())
+        val applied = item.clone()
+
+        if (!applyPrefab(applied)) return false
+        return item == applyData(applied)
     }
 
     companion object {
