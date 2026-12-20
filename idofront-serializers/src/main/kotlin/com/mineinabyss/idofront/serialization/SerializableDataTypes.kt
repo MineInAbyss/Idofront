@@ -37,6 +37,7 @@ import org.bukkit.Art
 import org.bukkit.Color
 import org.bukkit.Registry
 import org.bukkit.Sound
+import org.bukkit.block.BlockType
 import org.bukkit.damage.DamageType
 import org.bukkit.entity.EntityType
 import org.bukkit.inventory.EquipmentSlot
@@ -276,12 +277,15 @@ object SerializableDataTypes {
 
         @Serializable
         data class Rule(
-            val blockTypes: List<@Serializable(KeySerializer::class) Key>,
+            val blockTypes: List<String>,
             val speed: Float? = null,
             val correctForDrops: @Serializable(TriStateSerializer::class) TriState = TriState.NOT_SET
         ) {
             constructor(rule: io.papermc.paper.datacomponent.item.Tool.Rule) : this(
-                rule.blocks().map { it.key() },
+                rule.blocks().let { blocks ->
+                    if (blocks is Tag<*>) listOf("#${blocks.tagKey().key().asString()}")
+                    else blocks.map { it.key().asString() }
+                },
                 rule.speed(),
                 rule.correctForDrops()
             )
@@ -428,22 +432,29 @@ object SerializableDataTypes {
 
     @Serializable
     sealed class BlockTags {
-        fun List<Tool.Rule>.toPaperRules(): List<Rule> {
-            val rules = mutableListOf<Rule>()
+        fun List<Tool.Rule>.toPaperRules(): List<Rule> = flatMap { rule ->
+            val tags = mutableListOf<Tag<BlockType>>()
+            val blockKeys = mutableListOf<TypedKey<BlockType>>()
 
-            this.forEach { rule ->
-                val blockTagKeys =
-                    rule.blockTypes.map { TagKey.create(RegistryKey.BLOCK, it) }.filter(Registry.BLOCK::hasTag)
-                blockTagKeys.map(Registry.BLOCK::getTag).forEach { blockTag ->
-                    rules += io.papermc.paper.datacomponent.item.Tool.rule(blockTag, rule.speed, rule.correctForDrops)
+            rule.blockTypes.forEach { entry ->
+                val key = runCatching { Key.key(entry.removePrefix("#")) }.getOrElse {
+                    Idofront.logger.w { "Invalid block or tag '$entry' in tool rule" }
+                    return@forEach
                 }
-                val blockKeys = rule.blockTypes.filter { Registry.BLOCK.get(it) != null }
-                    .map { TypedKey.create(RegistryKey.BLOCK, it.key()) }
-                val keySet = RegistrySet.keySet(RegistryKey.BLOCK, blockKeys)
-                rules += io.papermc.paper.datacomponent.item.Tool.rule(keySet, rule.speed, rule.correctForDrops)
+                val tagKey = TagKey.create(RegistryKey.BLOCK, key)
+                when {
+                    !entry.startsWith('#') && Registry.BLOCK.get(key) != null -> blockKeys += TypedKey.create(RegistryKey.BLOCK, key)
+                    Registry.BLOCK.hasTag(tagKey) -> tags += Registry.BLOCK.getTag(tagKey)
+                    else -> Idofront.logger.w { "Unknown block or tag '$entry' in tool rule" }
+                }
             }
 
-            return rules
+            buildList {
+                tags.mapTo(this) { io.papermc.paper.datacomponent.item.Tool.rule(it, rule.speed, rule.correctForDrops) }
+                blockKeys.takeIf { it.isNotEmpty() }?.let {
+                    add(io.papermc.paper.datacomponent.item.Tool.rule(RegistrySet.keySet(RegistryKey.BLOCK, it), rule.speed, rule.correctForDrops))
+                }
+            }
         }
 
         fun List<BlockPredicate>.toPaperBlockPredicate(): List<io.papermc.paper.block.BlockPredicate> {
