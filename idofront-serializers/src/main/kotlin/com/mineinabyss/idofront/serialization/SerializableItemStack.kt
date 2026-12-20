@@ -198,6 +198,10 @@ data class BaseSerializableItemStack(
         SerializableDataTypes.setData(applyTo, DataComponentTypes.DAMAGE, damage)
         SerializableDataTypes.setData(applyTo, DataComponentTypes.MAX_DAMAGE, maxDamage)
         SerializableDataTypes.setData(applyTo, DataComponentTypes.MAX_STACK_SIZE, maxStackSize)
+        if (maxDamage != null) {
+            if (!applyTo.hasData(DataComponentTypes.DAMAGE)) applyTo.setData(DataComponentTypes.DAMAGE, 0)
+            if (maxStackSize == null && applyTo.maxStackSize > 1) applyTo.setData(DataComponentTypes.MAX_STACK_SIZE, 1)
+        }
         SerializableDataTypes.setData(applyTo, DataComponentTypes.RARITY, rarity)
         SerializableDataTypes.setData(applyTo, DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, enchantmentGlintOverride)
         SerializableDataTypes.setData(applyTo, DataComponentTypes.RECIPES, recipes)
