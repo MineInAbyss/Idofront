@@ -101,7 +101,7 @@ data class BaseSerializableItemStack(
     @EncodeDefault(NEVER) val mapPostProcessing: MapPostProcessing? = null,
 
     @EncodeDefault(NEVER) val profile: SerializableDataTypes.Profile? = null,
-    @EncodeDefault(NEVER) val damageType: DamageType? = null,
+    @EncodeDefault(NEVER) val damageType: @Serializable(DamageTypeSerializer::class) DamageType? = null,
     @EncodeDefault(NEVER) val kineticWeapon: SerializableDataTypes.KineticWeapon? = null,
     @EncodeDefault(NEVER) val piercingWeapon: SerializableDataTypes.PiercingWeapon? = null,
     @EncodeDefault(NEVER) val compostable: SerializableDataTypes.Compostable? = null,

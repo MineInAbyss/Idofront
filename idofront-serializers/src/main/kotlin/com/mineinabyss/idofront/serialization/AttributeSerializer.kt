@@ -32,7 +32,7 @@ object AttributeSerializer : RegistrySerializer<Attribute>(
 class SerializableAttribute(
     val attribute: @Serializable(with = AttributeSerializer::class) Attribute,
     val modifier: @Serializable(with = AttributeModifierSerializer::class) AttributeModifier,
-    val display: AttributeDisplay,
+    @EncodeDefault(NEVER) val display: AttributeDisplay = AttributeDisplay.DefaultAttributeDisplay,
 ) {
 
     constructor(itemAttributeModifier: ItemAttributeModifiers.Entry) : this(
