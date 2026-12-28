@@ -7,7 +7,7 @@ import org.bukkit.plugin.Plugin
 
 @Annotations
 class IdoRootCommand(
-    initial: LiteralArgumentBuilder<CommandSourceStack>,a
+    initial: LiteralArgumentBuilder<CommandSourceStack>,
     name: String,
     description: String?,
     val aliases: List<String>,
