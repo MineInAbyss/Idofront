@@ -7,6 +7,7 @@ import com.mineinabyss.dependencies.module
 import com.mineinabyss.idofront.commands.brigadier.*
 import com.mineinabyss.idofront.messaging.error
 import com.mineinabyss.idofront.messaging.success
+import org.bukkit.Bukkit
 import org.bukkit.plugin.Plugin
 
 /**
@@ -23,12 +24,15 @@ val MainCommandFeature = module("Main Command") {
                 description = main.description
                 permission = main.permission
                 main.subcommands.forEach { subcommand ->
-                    // Skip commands that failed to load
-                    if (manager.getOrNull(subcommand.module) == null) return@forEach
-
-//                val feature = manager.getModule(subcommand.module) ?: error("Feature name not found: ${subcommand.module}")
                     val context = DICommandContext(manager, subcommand.module)
-                    subcommand.create(context, this)
+                    fun isLoaded() = manager.getOrNull(subcommand.module) != null
+
+                    // we register every commands once and hide those that are disabled, allowing us to unhide them on a reload.
+                    runCatching {
+                        subcommandsWhen(::isLoaded) { subcommand.create(context, this) }
+                    }.onFailure {
+                        if (isLoaded()) throw it
+                    }
                 }
 
                 if (main.reloadCommandName != null) {
@@ -40,6 +44,7 @@ val MainCommandFeature = module("Main Command") {
                             if (main.reloadableFeatures == null)
                                 manager.reloadAll()
                             else manager.reload(*main.reloadableFeatures.toTypedArray())
+                            updatePlayerCommands()
                         }
 
                         executes.args(
@@ -51,7 +56,9 @@ val MainCommandFeature = module("Main Command") {
                         ) { featureName ->
                             val feat = manager.loaded.find { it.name == featureName } ?: fail("Feature $featureName not found")
                             main.onBeforeReload()
-                            if (manager.reload(feat).isSuccess) {
+                            val result = manager.reload(feat)
+                            updatePlayerCommands()
+                            if (result.isSuccess) {
                                 sender.success("Reloaded feature $featureName")
                             } else {
                                 sender.error("Failed to reload feature $featureName")
@@ -62,6 +69,11 @@ val MainCommandFeature = module("Main Command") {
             }
         }
     }
+}
+
+private fun updatePlayerCommands()  {
+    // we resend the command list to the players, allowing them to see previously hidden commands
+    Bukkit.getOnlinePlayers().forEach { it.updateCommands() }
 }
 
 /**
